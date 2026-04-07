@@ -1,0 +1,105 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)",
+      "Bash(pnpm:*)",
+      "Bash(npx:*)",
+      "Bash(node:*)",
+      "Bash(ls:*)",
+      "Bash(mkdir:*)",
+      "Bash(docker compose:*)",
+      "Bash(psql:*)",
+      "Bash(pg_isready:*)",
+      "Bash(gh:*)",
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep"
+    ],
+    "deny": [
+      "Bash(rm -rf /:*)",
+      "Bash(rm -rf ~:*)",
+      "Bash(rm -rf .:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push origin main --force:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean -fd:*)",
+      "Bash(sudo rm:*)",
+      "Bash(sudo chmod:*)",
+      "Bash(sudo chown:*)",
+      "Bash(DROP DATABASE:*)",
+      "Bash(DROP TABLE:*)",
+      "Bash(pkill -9:*)",
+      "Bash(kill -9:*)"
+    ]
+  },
+  "autoMode": {
+    "allow": [
+      "pnpm install/add/remove operations",
+      "Running tests, linters, formatters",
+      "Docker compose up/down/ps/logs",
+      "Prisma migrate/generate/seed",
+      "Git add/commit/status/diff/log/switch/branch",
+      "File read/write/edit within project",
+      "gh issue/pr view/list/create/edit operations"
+    ],
+    "soft_deny": [
+      "Database DROP/TRUNCATE operations",
+      "Git force push or hard reset",
+      "Modifying .env files containing secrets",
+      "Deleting directories recursively",
+      "Publishing packages to npm",
+      "gh issue/pr close/delete operations"
+    ],
+    "environment": [
+      "pnpm monorepo with apps/web (Next.js) and apps/api (NestJS)",
+      "PostgreSQL via Docker Compose",
+      "Prisma ORM in packages/db",
+      "GitHub Issues for task tracking"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_response.filePath // .tool_input.file_path' | { read -r f; echo \"$f\" | grep -qE '\\.(ts|tsx|js|jsx)$' && pnpm oxlint --fix \"$f\" && pnpm oxfmt \"$f\" && pnpm eslint --fix \"$f\"; } 2>/dev/null || true",
+            "timeout": 30,
+            "statusMessage": "Running oxlint, oxfmt & eslint..."
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "prompt",
+            "prompt": "Preserve: current task name/step, pending work items, key design decisions made this session, file paths being worked on, any errors being debugged, the GitHub Issue number if working on one."
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd /Users/masayafukazawa/workspace/me/okanesuki && git diff --quiet HEAD 2>/dev/null && git diff --cached --quiet HEAD 2>/dev/null && exit 0; pnpm oxlint . 2>&1 | tail -3",
+            "timeout": 15,
+            "statusMessage": "Final lint check..."
+          },
+          {
+            "type": "agent",
+            "prompt": "まず `git diff HEAD` と `git diff --cached HEAD` を実行して、コード変更があるか確認して。変更がなければ何もせず即終了して。変更がある場合のみ、このセッションを振り返り、.claude/rules/ に追記すべき学びがあるか判断して。対象: 踏んだ地雷、発見したパターン、効果的だったアプローチ。変更すべきものがあれば該当ファイルに追記して git commit -m 'chore: update rules from session learnings' する。変更不要なら何もしない。rules ディレクトリ: /Users/masayafukazawa/workspace/me/okanesuki/.claude/rules/",
+            "timeout": 60,
+            "statusMessage": "Reflecting on session learnings..."
+          }
+        ]
+      }
+    ]
+  }
+}
